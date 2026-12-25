@@ -48,11 +48,14 @@ await page.keyboard.type("Әсемгүл");
 assert.equal(await page.inputValue("#name"), "Әсемг");
 await page.keyboard.press("Enter");
 await board.waitForFunction(() => document.querySelector("#scores li")?.textContent.includes("Әсемг"));
+assert.ok(await board.isVisible("#stats"));
+assert.match(await board.textContent("#stats"), /^Today: 1 game · Avg: \d+ · Busiest hour: \d{1,2} (AM|PM)$/);
 console.log("ok  a five-letter name reaches the second window");
 
 await board.hover("#scores li");
 await board.click("#scores button");
 assert.ok(await board.isVisible("#empty"));
+assert.ok(await board.locator("#stats").isHidden());
 console.log("ok  staff can remove an entry");
 
 await page.click("#done");

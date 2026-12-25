@@ -1,12 +1,14 @@
 // The scoreboard window for a second monitor.
 import { Store } from "./store.js";
+import { boothStats } from "./logic.js";
 
 const $ = (id) => document.getElementById(id);
 let mode = "today";
 let armed = 0;
 
 function draw() {
-  const entries = (mode === "today" ? Store.today() : Store.all()).slice(0, 10);
+  const today = Store.today();
+  const entries = (mode === "today" ? today : Store.all()).slice(0, 10);
   const rows = entries.map((entry) => {
     const row = document.createElement("li");
     const name = document.createElement("span");
@@ -27,6 +29,14 @@ function draw() {
   });
   $("scores").replaceChildren(...rows);
   $("empty").hidden = rows.length > 0;
+  const stats = boothStats(today);
+  $("stats").hidden = today.length === 0;
+  if (today.length) {
+    const hour = stats.busiestHour;
+    const hourLabel = `${hour % 12 || 12} ${hour < 12 ? "AM" : "PM"}`;
+    const gamesLabel = stats.games === 1 ? "game" : "games";
+    $("stats").textContent = `Today: ${stats.games} ${gamesLabel} · Avg: ${Math.round(stats.averageScore)} · Busiest hour: ${hourLabel}`;
+  }
   $("heading").textContent = mode === "today" ? "Best today" : "Best of all time";
   $("switch").textContent = mode === "today" ? "Show all time" : "Show today";
 }

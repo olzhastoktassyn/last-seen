@@ -132,6 +132,19 @@ export function rank(entries) {
   return [...entries].sort((a, b) => b.score - a.score || a.at - b.at);
 }
 
+/** Summarize the games saved during one day. */
+export function boothStats(entries) {
+  const hours = Array(24).fill(0);
+  const scoreTotal = entries.reduce((sum, entry) => sum + entry.score, 0);
+  for (const entry of entries) hours[new Date(entry.at).getHours()] += 1;
+  const busiestCount = Math.max(...hours);
+  return {
+    games: entries.length,
+    averageScore: entries.length ? scoreTotal / entries.length : 0,
+    busiestHour: entries.length ? hours.indexOf(busiestCount) : null,
+  };
+}
+
 /**
  * Turn a finished game into feedback about the skill.
  *

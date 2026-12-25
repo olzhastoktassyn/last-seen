@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ROUNDS, HIT_RADIUS, cleanName, placeTargets, positionAt, rank, scoreRound, sessionLength, skillReport } from "../src/logic.js";
+import { ROUNDS, HIT_RADIUS, boothStats, cleanName, placeTargets, positionAt, rank, scoreRound, sessionLength, skillReport } from "../src/logic.js";
 import { MAPS } from "../src/maps.js";
 
 const hostile = (x, y) => ({ kind: "hostile", x, y });
@@ -51,6 +51,19 @@ test("names and ranking", () => {
   assert.equal(cleanName("Әсем"), "Әсем");
   assert.equal(cleanName("\n \t"), "");
   assert.deepEqual(rank([{ score: 5, at: 2 }, { score: 9, at: 3 }, { score: 5, at: 1 }]).map((e) => e.at), [3, 1, 2]);
+});
+
+test("booth stats count games, average scores, and the busiest hour", () => {
+  const entries = [
+    { score: 100, at: new Date(2026, 11, 25, 10, 5).getTime() },
+    { score: 200, at: new Date(2026, 11, 25, 10, 45).getTime() },
+    { score: 101, at: new Date(2026, 11, 25, 9, 30).getTime() },
+  ];
+  assert.deepEqual(boothStats(entries), { games: 3, averageScore: 401 / 3, busiestHour: 10 });
+});
+
+test("booth stats handle an empty day", () => {
+  assert.deepEqual(boothStats([]), { games: 0, averageScore: 0, busiestHour: null });
 });
 
 test("moving targets start in the same room and stop at their final position", () => {
