@@ -47,7 +47,7 @@ Then it failed on GitHub: only 40 of 50 scores were there. The lock made the win
 
 We repeated the loss under load, in 9 of 15 rounds. Claude then removed the shared list. Each score now has its own record, so there is nothing to overwrite. The same load ran 40 times without losing a score, and the browser test now uses four windows.
 
-Commits: `Keep every score when two windows save at once`, then `Give each score its own record`
+Commits: `Keep every score when two windows save at once`, then `Give each score its own record, so windows cannot overwrite each other`
 
 ## What we learned
 
