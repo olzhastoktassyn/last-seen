@@ -20,8 +20,17 @@ const MIN_GAP = 115;
 const WALK = { min: 110, max: 210 };
 export const NAME_LIMIT = 5;
 const EDGE = 42;
-const NAME_SEGMENTER = new Intl.Segmenter(undefined, { granularity: "grapheme" });
-const safeNameText = (name) => String(name ?? "").normalize("NFC").replace(/\p{C}/gu, (character) => character === "\u200d" ? character : "");
+// An old browser without Intl.Segmenter must still run the game, so it counts code points instead.
+const NAME_SEGMENTER = "Segmenter" in Intl ? new Intl.Segmenter(undefined, { granularity: "grapheme" }) : null;
+const graphemes = (text) => NAME_SEGMENTER ? Array.from(NAME_SEGMENTER.segment(text), ({ segment }) => segment) : Array.from(text);
+// Something a person can see: a letter, a digit, a sign or an emoji.
+const VISIBLE = /[\p{L}\p{N}\p{P}\p{S}\p{Extended_Pictographic}]/u;
+const safeNameText = (name) => String(name ?? "").normalize("NFC")
+  .replace(/\p{C}/gu, (character) => character === "\u200d" ? character : "")
+  // The joiner stays only inside an emoji, so a name cannot be made of invisible characters.
+  .replace(/(?<![\p{Extended_Pictographic}\ufe0f\p{Emoji_Modifier}])\u200d|\u200d(?!\p{Extended_Pictographic})/gu, "")
+  // More than two marks stacked on one letter is not a name, it is a tower that covers its neighbours.
+  .replace(/(\p{M}{2})\p{M}+/gu, "$1");
 
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -125,13 +134,13 @@ export function scoreRound(marks, targets, timeLeft) {
 
 /** Limit text to five grapheme clusters. */
 export function limitName(name) {
-  return Array.from(NAME_SEGMENTER.segment(safeNameText(name)), ({ segment }) => segment).slice(0, NAME_LIMIT).join("");
+  return graphemes(safeNameText(name)).slice(0, NAME_LIMIT).join("");
 }
 
 /** Tidy a player's name: any alphabet, at most five visible characters. */
 export function cleanName(name) {
-  const text = safeNameText(name).replace(/\s+/g, " ").trim();
-  return limitName(text).trim();
+  const text = limitName(safeNameText(name).replace(/\s+/g, " ").trim()).trim();
+  return VISIBLE.test(text) ? text : "";
 }
 
 /** Highest score first; the earlier entry wins a tie. */

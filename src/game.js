@@ -32,7 +32,9 @@ class Game {
     });
     const nameInput = $("name");
     const updateName = (composing = false) => {
-      if (!composing) nameInput.value = limitName(nameInput.value);
+      // Write the value back only when it changes, or the caret jumps to the end in some browsers.
+      const limited = limitName(nameInput.value);
+      if (!composing && limited !== nameInput.value) nameInput.value = limited;
       $("save").disabled = !cleanName(nameInput.value);
     };
     nameInput.addEventListener("input", (event) => updateName(event.isComposing));

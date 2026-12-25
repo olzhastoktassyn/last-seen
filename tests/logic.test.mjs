@@ -155,3 +155,19 @@ test("CSV quotes names and protects spreadsheet formulas", () => {
 test("CSV for no scores contains its column headings", () => {
   assert.equal(toCsv([]), "place,name,score,date,time");
 });
+
+test("a name must have something to see", () => {
+  assert.equal(cleanName("\u200d\u200d"), "");
+  assert.equal(cleanName("\ufe0f"), "");
+  assert.equal(cleanName("A\u200dB"), "AB");
+  assert.equal(cleanName("  "), "");
+  assert.equal(cleanName("7"), "7");
+});
+
+test("marks stacked on a letter are cut to two", () => {
+  const tower = `Z${"\u0301".repeat(40)}a`;
+  // The first mark joins the letter, and two loose ones may follow.
+  assert.equal(cleanName(tower), "\u0179\u0301\u0301a");
+  assert.equal(cleanName("Việt"), "Việt");
+  assert.equal(cleanName("مَرْحَ"), "مَرْحَ");
+});
