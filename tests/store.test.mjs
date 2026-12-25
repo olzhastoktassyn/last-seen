@@ -3,151 +3,75 @@ import { beforeEach, test } from "node:test";
 
 class MemoryStorage {
   values = new Map();
-
-  getItem(key) {
-    const value = this.values.get(key) ?? null;
-    this.onGetItem?.();
-    return value;
-  }
-
-  setItem(key, value) {
-    this.values.set(key, String(value));
-  }
-
-  clear() {
-    this.values.clear();
-  }
+  get length() { return this.values.size; }
+  key(index) { return [...this.values.keys()][index] ?? null; }
+  getItem(key) { return this.values.get(key) ?? null; }
+  setItem(key, value) { this.values.set(key, String(value)); }
+  removeItem(key) { this.values.delete(key); }
 }
 
-const hasBroadcastChannel = "BroadcastChannel" in globalThis;
-const originalBroadcastChannel = globalThis.BroadcastChannel;
+// A BroadcastChannel would keep the test process open.
 delete globalThis.BroadcastChannel;
 const { Store } = await import("../src/store.js");
-if (hasBroadcastChannel) globalThis.BroadcastChannel = originalBroadcastChannel;
+const names = () => Store.all().map((entry) => entry.name);
 
-let storage;
-
-beforeEach(async () => {
-  storage = new MemoryStorage();
-  globalThis.localStorage = storage;
-  await Store.clear();
-  storage.clear();
+beforeEach(() => {
+  Store.clear();
+  globalThis.localStorage = new MemoryStorage();
 });
 
-test("saving an entry persists it and returns it", async () => {
-  const saved = await Store.add(" Alice ", 125);
-
-  assert.deepEqual(saved, { name: "Alice", score: 125, at: saved.at });
-  assert.deepEqual(Store.all(), [saved]);
-  assert.deepEqual(JSON.parse(storage.getItem("last-seen-scores")), [saved]);
+test("a saved score can be read back", () => {
+  const entry = Store.add(" Alice ", 125);
+  assert.equal(entry.name, "Alice");
+  assert.deepEqual(Store.all(), [entry]);
+  assert.deepEqual(Store.today(), [entry]);
 });
 
-test("simultaneous saves preserve both entries when Web Locks are available", async () => {
-  let tail = Promise.resolve();
-  const requested = [];
-  const navigatorDescriptor = Object.getOwnPropertyDescriptor(globalThis, "navigator");
-  Object.defineProperty(globalThis, "navigator", {
-    configurable: true,
-    value: {
-      locks: {
-        request(name, callback) {
-          requested.push(name);
-          const result = tail.then(callback);
-          tail = result.catch(() => {});
-          return result;
-        },
-      },
-    },
-  });
-
-  try {
-    storage.setItem("last-seen-scores", JSON.stringify([{ name: "Prior", score: 5, at: 1 }]));
-    let second;
-    storage.onGetItem = () => {
-      storage.onGetItem = null;
-      second = Store.add("Other", 20);
-    };
-
-    const first = Store.add("First", 10);
-    await first;
-    await second;
-
-    assert.deepEqual(Store.all().map((entry) => entry.name).sort(), ["First", "Other", "Prior"]);
-    assert.deepEqual(requested, ["last-seen-scores", "last-seen-scores"]);
-  } finally {
-    if (navigatorDescriptor) Object.defineProperty(globalThis, "navigator", navigatorDescriptor);
-    else delete globalThis.navigator;
-  }
+test("scores are ranked, and the earlier one wins a tie", () => {
+  Store.add("Late", 50, 20);
+  Store.add("Top", 100, 30);
+  Store.add("Early", 50, 10);
+  assert.deepEqual(names(), ["Top", "Early", "Late"]);
 });
 
-test("entries are ranked by score, then by earlier timestamp", async () => {
-  const entries = [
-    { name: "Later", score: 50, at: 20 },
-    { name: "Top", score: 100, at: 30 },
-    { name: "Earlier", score: 50, at: 10 },
-  ];
-
-  await Store.write(entries);
-
-  assert.deepEqual(Store.all(), [entries[1], entries[2], entries[0]]);
+test("removing one entry keeps another with the same name, score and time", () => {
+  const first = Store.add("Same", 50, 10);
+  const second = Store.add("Same", 50, 10);
+  Store.remove(first);
+  assert.deepEqual(Store.all(), [second]);
 });
 
-test("removing one entry preserves another with the same score and timestamp", async () => {
-  const selected = { name: "Selected", score: 50, at: 10 };
-  const duplicate = { name: "Keep", score: 50, at: 10 };
-  const other = { name: "Other", score: 20, at: 20 };
-  await Store.write([selected, duplicate, other]);
-
-  await Store.remove(selected);
-
-  assert.deepEqual(Store.all(), [duplicate, other]);
-});
-
-test("clearing removes all saved entries", async () => {
-  await Store.write([
-    { name: "One", score: 10, at: 1 },
-    { name: "Two", score: 20, at: 2 },
-  ]);
-
-  await Store.clear();
-
+test("clearing removes the scores and leaves other data alone", () => {
+  localStorage.setItem("another-app", "keep");
+  Store.add("One", 10);
+  Store.clear();
   assert.deepEqual(Store.all(), []);
-  assert.deepEqual(JSON.parse(storage.getItem("last-seen-scores")), []);
+  assert.equal(localStorage.getItem("another-app"), "keep");
 });
 
-test("broken JSON in storage does not break reading scores", () => {
-  storage.setItem("last-seen-scores", "not JSON");
-
-  assert.deepEqual(Store.all(), []);
+test("a broken record is skipped and the rest still load", () => {
+  Store.add("Good", 10);
+  localStorage.setItem("last-seen-score:bad", "not JSON");
+  localStorage.setItem("last-seen-score:odd", "null");
+  assert.deepEqual(names(), ["Good"]);
 });
 
-test("scores remain available in memory when storage throws", async () => {
+test("scores stay in memory when storage throws", () => {
   globalThis.localStorage = {
-    getItem() { throw new Error("storage unavailable"); },
+    get length() { throw new Error("storage unavailable"); },
     setItem() { throw new Error("storage unavailable"); },
   };
-
-  const saved = await Store.add("Offline", 75);
-
-  assert.deepEqual(Store.all(), [saved]);
+  const entry = Store.add("Off", 75);
+  assert.deepEqual(Store.all(), [entry]);
+  Store.remove(entry);
+  assert.deepEqual(Store.all(), []);
 });
 
-test("removing a row picks it by name when time and score match", async () => {
-  const first = { name: "First", score: 50, at: 10 };
-  const second = { name: "Second", score: 50, at: 10 };
-  await Store.write([first, second]);
-
-  await Store.remove(second);
-
-  assert.deepEqual(Store.all(), [first]);
-});
-
-test("a full list drops the oldest game, never a new low score", async () => {
-  await Store.write(Array.from({ length: 20000 }, (_, at) => ({ name: "Old", score: 5000, at })));
-
-  const saved = await Store.add("New", 1);
-
-  assert.equal(Store.all().length, 20000);
-  assert.deepEqual(Store.all().at(-1), saved);
-  assert.ok(Store.all().every((entry) => entry.at !== 0));
+test("a full list drops the oldest game, never a new low score", () => {
+  for (let at = 1; at <= 5; at++) Store.add("Old", 5000, at);
+  const fresh = Store.add("New", 1, 6);
+  Store.trim(5);
+  assert.equal(Store.all().length, 5);
+  assert.deepEqual(Store.all().at(-1), fresh);
+  assert.ok(Store.all().every((entry) => entry.at !== 1));
 });

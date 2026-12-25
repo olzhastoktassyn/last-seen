@@ -35,18 +35,23 @@ We asked Junie to look for problems that a booth would hit, and to change nothin
 | Only the 500 best scores were kept, so on a long day a new low score could vanish | Fixed: the list holds 20,000 games, and the oldest go first |
 | The Remove button was invisible on touch screens | Fixed: it always shows on touch screens |
 | Removing a score could pick another player's row with the same score and time | Fixed: the name must match too |
-| Two game windows that save at the same moment could lose one score | Fixed by Junie in task 4 |
+| Two game windows that save at the same moment could lose one score | Fixed in task 4, on the second try |
 
 The first one matters most. Every earlier test had passed, because none of them played a full day.
 
 ## Task 4: two windows at once
 
-The last finding went back to Junie. It put every change to the scores behind the browser's Web Locks, with a fallback for browsers without them, and updated the game, the scoreboard and the tests. We then added a harsher check: two real windows save 25 scores each at the same time, and all 50 must be there.
+The last finding went back to Junie. It put every change to the scores behind the browser's Web Locks, and its tests passed. We added a harsher check, with two real windows saving 25 scores each. It passed on our Mac.
 
-Commit: `Keep every score when two windows save at once`
+Then it failed on GitHub: only 40 of 50 scores were there. The lock made the windows take turns, but Chrome copies stored data between windows with a delay. A window could wait for its turn and still read an old list.
+
+We repeated the loss under load, in 9 of 15 rounds. Claude then removed the shared list. Each score now has its own record, so there is nothing to overwrite. The same load ran 40 times without losing a score, and the browser test now uses four windows.
+
+Commits: `Keep every score when two windows save at once`, then `Give each score its own record`
 
 ## What we learned
 
 - **A second agent is a good reviewer.** The one that wrote the code tested what it had thought of. The other one asked about a long day and a touch screen.
 - **Situations work better than "find bugs".** We described the booth: a player who leaves, two windows, a long day, no network. The findings match that list.
+- **A passing test on one computer is not proof.** The slower machine on GitHub showed a bug that the Mac hid.
 - **Agents still need checking.** We read every change before keeping it. Junie's fix for the Remove button still missed one case, which its own review then caught.

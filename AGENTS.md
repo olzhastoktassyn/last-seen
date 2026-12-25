@@ -3,7 +3,7 @@
 Last Seen is a one-minute memory game for an event booth. It is plain JavaScript modules and Canvas, with no build step and no runtime libraries. Keep it that way.
 
 - `src/logic.js` holds the rules. It has no DOM code, so every rule can be tested in Node. New calculations go here, with a test in `tests/logic.test.mjs`.
-- `src/store.js` is the only file that touches saved scores. An entry is `{ name, score, at }`.
+- `src/store.js` is the only file that touches saved scores. An entry is `{ id, name, score, at }`, and each one has its own storage key. Do not go back to one shared list: windows would overwrite each other.
 - `src/game.js` runs the screens, `src/render.js` draws, `src/board.js` is the scoreboard window.
 - When you add a file that the game loads, add it to `FILES` in `sw.js` and raise the number in `CACHE`, or the game breaks offline.
 - Names are typed by strangers. Put them on the page with `textContent`, never `innerHTML`.

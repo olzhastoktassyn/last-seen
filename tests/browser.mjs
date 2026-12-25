@@ -83,14 +83,20 @@ const clean = await page.evaluate(() => {
 assert.equal(clean, 200);
 console.log("ok  200 games in a row start clean");
 
-const second = await context.newPage();
-await second.goto(url);
-const saveMany = (tag) => import("/src/store.js").then(({ Store }) => Promise.all(Array.from({ length: 25 }, (_, i) => Store.add(tag, i))));
-await Promise.all([page.evaluate(saveMany, "One"), second.evaluate(saveMany, "Two")]);
-const kept = await page.evaluate(() => JSON.parse(localStorage.getItem("last-seen-scores")).length);
-assert.equal(kept, 50);
-await second.close();
-console.log("ok  two windows save at once and keep every score");
+const windows = [page];
+while (windows.length < 4) {
+  const extra = await context.newPage();
+  await extra.goto(url);
+  windows.push(extra);
+}
+await Promise.all(windows.map((window, index) => window.evaluate((name) => import("/src/store.js").then(({ Store }) => {
+  for (let score = 0; score < 25; score++) Store.add(name, score);
+}), `W${index}`)));
+for (const window of windows) {
+  await window.waitForFunction(() => import("/src/store.js").then(({ Store }) => Store.all().length === 100));
+}
+for (const extra of windows.slice(1)) await extra.close();
+console.log("ok  four windows save at once and keep every score");
 
 await context.setOffline(true);
 await page.reload();
