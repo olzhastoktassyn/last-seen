@@ -25,7 +25,7 @@ WebStorm picks up two shared run configurations from `.run`: **Play** and **Rule
 ## At a booth
 
 - The controls are mouse or touch only.
-- **Scoreboard:** click Open scoreboard and drag that window to a second monitor. It updates when a player saves a score. Players type a name of up to 5 letters in any alphabet. Point at a row to remove it.
+- **Scoreboard:** click Open scoreboard and drag that window to a second monitor. It updates when a player saves a score. Players type a name of up to 5 letters in any alphabet. Staff can remove a row. A line at the top shows games today, the average score and the busiest hour.
 - **No network needed:** scores stay on the computer. After the first visit, the game also opens offline.
 - **Clean reset:** Next player returns to the title. The game also returns there after 25 seconds without a touch on the result screen, or after two rounds without a click.
 
@@ -43,6 +43,6 @@ WebStorm picks up two shared run configurations from `.run`: **Play** and **Rule
 
 ## AI use
 
-The code was written with Claude, an AI assistant, for a project opened in WebStorm.
+Claude wrote the first version. JetBrains Junie added the booth stats, tested the score storage and reviewed the project. The full story, with the bugs Junie found, is in [AI_SHOWCASE.md](AI_SHOWCASE.md).
 
 MIT license.

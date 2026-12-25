@@ -2,7 +2,7 @@
 import { cleanName, rank } from "./logic.js";
 
 const KEY = "last-seen-scores";
-const LIMIT = 500;
+const LIMIT = 20000;
 const channel = "BroadcastChannel" in globalThis ? new BroadcastChannel(KEY) : null;
 let memory = [];
 
@@ -27,7 +27,8 @@ export const Store = {
   },
 
   write(entries) {
-    memory = rank(entries).slice(0, LIMIT);
+    // When the list is full, the oldest games go, so a new score is never dropped.
+    memory = rank([...entries].sort((a, b) => b.at - a.at).slice(0, LIMIT));
     try {
       localStorage.setItem(KEY, JSON.stringify(memory));
     } catch {
@@ -44,7 +45,7 @@ export const Store = {
 
   remove(entry) {
     const entries = this.all();
-    const index = entries.findIndex((e) => e.at === entry.at && e.score === entry.score);
+    const index = entries.findIndex((e) => e.at === entry.at && e.score === entry.score && e.name === entry.name);
     if (index !== -1) entries.splice(index, 1);
     this.write(entries);
   },

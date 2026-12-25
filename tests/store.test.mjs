@@ -91,3 +91,22 @@ test("scores remain available in memory when storage throws", () => {
 
   assert.deepEqual(Store.all(), [saved]);
 });
+test("removing a row picks it by name when time and score match", () => {
+  const first = { name: "First", score: 50, at: 10 };
+  const second = { name: "Second", score: 50, at: 10 };
+  Store.write([first, second]);
+
+  Store.remove(second);
+
+  assert.deepEqual(Store.all(), [first]);
+});
+
+test("a full list drops the oldest game, never a new low score", () => {
+  Store.write(Array.from({ length: 20000 }, (_, at) => ({ name: "Old", score: 5000, at })));
+
+  const saved = Store.add("New", 1);
+
+  assert.equal(Store.all().length, 20000);
+  assert.deepEqual(Store.all().at(-1), saved);
+  assert.ok(Store.all().every((entry) => entry.at !== 0));
+});

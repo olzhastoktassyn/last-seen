@@ -66,6 +66,7 @@ footer button, footer a { font-size: 15px; padding: 8px 14px; border-width: 2px;
 #scores li:first-child { background: var(--mark); }
 #scores button { margin-left: 14px; padding: 4px 10px; font-size: 14px; border-width: 2px; opacity: 0; }
 #scores li:hover button, #scores button:focus-visible { opacity: 1; }
+@media (hover: none) { #scores button { opacity: 1; } }
 #scores strong { font-variant-numeric: tabular-nums; }
 
 @media (max-width: 700px) {
