@@ -143,11 +143,11 @@ class Game {
     Sound.play("end");
   }
 
-  save() {
+  async save() {
     const name = cleanName($("name").value);
     if (this.saved || !name) return;
     this.saved = true;
-    const entry = Store.add(name, this.score);
+    const entry = await Store.add(name, this.score);
     const place = Store.today().findIndex((e) => e.at === entry.at && e.name === entry.name) + 1;
     $("entry").hidden = true;
     $("saved").hidden = false;

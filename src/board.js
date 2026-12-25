@@ -20,8 +20,8 @@ function draw() {
     remove.type = "button";
     remove.textContent = "Remove";
     remove.setAttribute("aria-label", `Remove ${entry.name}, ${entry.score}`);
-    remove.addEventListener("click", () => {
-      Store.remove(entry);
+    remove.addEventListener("click", async () => {
+      await Store.remove(entry);
       draw();
     });
     row.append(name, score, remove);
@@ -55,8 +55,7 @@ $("clear").addEventListener("click", () => {
   clearTimeout(armed);
   armed = 0;
   $("clear").textContent = "Clear scores";
-  Store.clear();
-  draw();
+  Store.clear().then(draw);
 });
 
 Store.onChange(draw);
