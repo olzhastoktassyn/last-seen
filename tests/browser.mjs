@@ -54,6 +54,7 @@ console.log("ok  a five-letter name reaches the second window");
 
 await board.hover("#scores li");
 await board.click("#scores button");
+await board.waitForFunction(() => document.querySelector("#empty").hidden === false);
 assert.ok(await board.isVisible("#empty"));
 assert.ok(await board.locator("#stats").isHidden());
 console.log("ok  staff can remove an entry");
@@ -81,6 +82,15 @@ const clean = await page.evaluate(() => {
 });
 assert.equal(clean, 200);
 console.log("ok  200 games in a row start clean");
+
+const second = await context.newPage();
+await second.goto(url);
+const saveMany = (tag) => import("/src/store.js").then(({ Store }) => Promise.all(Array.from({ length: 25 }, (_, i) => Store.add(tag, i))));
+await Promise.all([page.evaluate(saveMany, "One"), second.evaluate(saveMany, "Two")]);
+const kept = await page.evaluate(() => JSON.parse(localStorage.getItem("last-seen-scores")).length);
+assert.equal(kept, 50);
+await second.close();
+console.log("ok  two windows save at once and keep every score");
 
 await context.setOffline(true);
 await page.reload();

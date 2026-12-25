@@ -5,7 +5,7 @@ Last Seen was built in WebStorm with two AI agents. Claude wrote the first versi
 ## The setup
 
 - **WebStorm 2026.3.2** holds the project. Its settings and two shared run configurations, Play and Rules tests, are in the repository.
-- **Junie** was installed and connected from the Air panel in WebStorm. The three tasks below ran through Junie's command line in the same project folder.
+- **Junie** was installed and connected from the Air panel in WebStorm. The four tasks below ran through Junie's command line in the same project folder.
 - **`AGENTS.md`** gives every agent the same rules: keep the game free of libraries, put calculations in `src/logic.js` with a test, and treat typed names as untrusted text.
 
 Each Junie task ran on its own branch, so its work is easy to find in the commit history.
@@ -35,9 +35,15 @@ We asked Junie to look for problems that a booth would hit, and to change nothin
 | Only the 500 best scores were kept, so on a long day a new low score could vanish | Fixed: the list holds 20,000 games, and the oldest go first |
 | The Remove button was invisible on touch screens | Fixed: it always shows on touch screens |
 | Removing a score could pick another player's row with the same score and time | Fixed: the name must match too |
-| Two game windows that save at the same moment could lose one score | Open: a booth runs one game window, so this is unlikely |
+| Two game windows that save at the same moment could lose one score | Fixed by Junie in task 4 |
 
 The first one matters most. Every earlier test had passed, because none of them played a full day.
+
+## Task 4: two windows at once
+
+The last finding went back to Junie. It put every change to the scores behind the browser's Web Locks, with a fallback for browsers without them, and updated the game, the scoreboard and the tests. We then added a harsher check: two real windows save 25 scores each at the same time, and all 50 must be there.
+
+Commit: `Keep every score when two windows save at once`
 
 ## What we learned
 
