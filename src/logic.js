@@ -1,7 +1,7 @@
 // Pure game rules: rounds, target placement and scoring. No DOM here, so tests can run in Node.
 
 // moving: targets walk while visible, so only the last position counts.
-// blackout: the floor plan goes dark too.
+// blackout: thick cloud hides the floor plan too.
 export const ROUNDS = [
   { hostiles: 2, allies: 0, show: 900, mark: 4000 },
   { hostiles: 3, allies: 1, show: 850, mark: 4500 },
@@ -169,11 +169,38 @@ function tipFor(played) {
   const kinds = [
     { rate: foundRate(played, (r) => !r.moving && !r.blackout), tip: "Look at the whole map first, then count the diamonds." },
     { rate: foundRate(played, (r) => r.moving), tip: "Moving targets cost you the most. Watch where they stop, not where they start." },
-    { rate: foundRate(played, (r) => r.blackout), tip: "The dark map cost you the most. Remember targets by their distance from each other." },
+    { rate: foundRate(played, (r) => r.blackout), tip: "Thick cloud cost you the most. Remember targets by their distance from each other." },
   ];
   const allies = played.some(({ outcome }) => outcome.results.some((r) => r.verdict === "ally"));
   const worst = kinds.reduce((a, b) => (b.rate < a.rate ? b : a));
   if (worst.rate === 1) return "You found every target. Try to click faster for a bigger bonus.";
   if (allies && worst.rate > 0.8) return "You marked an ally. Check the shape before you click.";
   return worst.tip;
+}
+
+/** Extra points for a clean round after other clean rounds. streak counts the clean rounds before this one. */
+export function streakBonus(streak, points) {
+  return Math.round(points * Math.min(streak, 5) * 0.1);
+}
+
+export const RANKS = [
+  { name: "Fogged in", from: 0 },
+  { name: "Low cloud", from: 1000 },
+  { name: "Clear sky", from: 2000 },
+  { name: "Hawk eye", from: 3000 },
+  { name: "Eagle eye", from: 4200 },
+  { name: "Cloud nine", from: 5600 },
+];
+
+/** The rank for a score, and how far the next rank is. */
+export function rankFor(score) {
+  const index = RANKS.findLastIndex((rank) => score >= rank.from);
+  const next = RANKS[index + 1];
+  return { index, name: RANKS[index].name, next: next ? { name: next.name, missing: next.from - score } : null };
+}
+
+/** The share of saved scores that this score beats, from 0 to 100. Null when there are none. */
+export function beats(score, scores) {
+  if (!scores.length) return null;
+  return Math.round((scores.filter((other) => other < score).length / scores.length) * 100);
 }

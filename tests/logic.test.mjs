@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ROUNDS, HIT_RADIUS, boothStats, cleanName, placeTargets, positionAt, rank, scoreRound, sessionLength, skillReport } from "../src/logic.js";
+import { ROUNDS, HIT_RADIUS, boothStats, cleanName, placeTargets, positionAt, rank, scoreRound, sessionLength, skillReport, beats, rankFor, streakBonus } from "../src/logic.js";
 import { MAPS } from "../src/maps.js";
 
 const hostile = (x, y) => ({ kind: "hostile", x, y });
@@ -92,4 +92,22 @@ test("the skill report finds the span, the closeness and the weak spot", () => {
   assert.match(report.tip, /Moving targets/);
   assert.match(skillReport([{ round: still, outcome: good }]).tip, /every target/);
   assert.equal(skillReport([{ round: moving, outcome: scoreRound([], targets, 0) }]).accuracy, 0);
+});
+
+test("a streak of clean rounds adds up to half the points", () => {
+  assert.equal(streakBonus(0, 400), 0);
+  assert.equal(streakBonus(2, 400), 80);
+  assert.equal(streakBonus(9, 400), 200);
+});
+
+test("ranks climb with the score and name the next step", () => {
+  assert.deepEqual(rankFor(0), { index: 0, name: "Fogged in", next: { name: "Low cloud", missing: 1000 } });
+  assert.equal(rankFor(2999).name, "Clear sky");
+  assert.equal(rankFor(3000).next.missing, 1200);
+  assert.deepEqual(rankFor(9000), { index: 5, name: "Cloud nine", next: null });
+});
+
+test("a score is compared with the others saved today", () => {
+  assert.equal(beats(500, []), null);
+  assert.equal(beats(500, [100, 200, 500, 900]), 50);
 });

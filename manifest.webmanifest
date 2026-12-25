@@ -1,0 +1,10 @@
+{
+  "name": "Last Seen",
+  "short_name": "Last Seen",
+  "description": "A one-minute memory game for event booths.",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "background_color": "#bee0f4",
+  "theme_color": "#16324f",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

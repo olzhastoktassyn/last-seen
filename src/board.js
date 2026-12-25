@@ -1,5 +1,6 @@
 // The scoreboard window for a second monitor.
 import { Store } from "./store.js";
+import { Live } from "./live.js";
 import { boothStats } from "./logic.js";
 
 const $ = (id) => document.getElementById(id);
@@ -11,6 +12,8 @@ function draw() {
   const entries = (mode === "today" ? today : Store.all()).slice(0, 10);
   const rows = entries.map((entry) => {
     const row = document.createElement("li");
+    // A score saved a moment ago flashes, so the crowd sees it land.
+    if (Date.now() - entry.at < 15000) row.className = "fresh";
     const name = document.createElement("span");
     const score = document.createElement("strong");
     name.textContent = entry.name;
@@ -57,6 +60,20 @@ $("clear").addEventListener("click", () => {
   $("clear").textContent = "Clear scores";
   Store.clear();
   draw();
+});
+
+// Show what the player at the game screen is doing right now.
+let quiet = 0;
+Live.onState((state) => {
+  const text = {
+    playing: `Now playing: round ${state.round} of ${state.rounds}, ${state.score} points`,
+    finished: `Just finished: ${state.score} points, ${state.rank}`,
+  }[state.phase];
+  clearTimeout(quiet);
+  $("live").hidden = !text;
+  $("live").textContent = text ?? "";
+  // If the game window closes, the line goes away by itself.
+  if (text) quiet = setTimeout(() => { $("live").hidden = true; }, 30000);
 });
 
 Store.onChange(draw);

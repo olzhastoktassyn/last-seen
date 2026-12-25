@@ -1,17 +1,17 @@
-// Original floor plans on a 1600 x 900 board. Doors are gaps drawn over the walls.
+// Original floor plans on a 1600 x 900 board. Rooms carry the callout names that shooter players use. Doors are gaps drawn over the walls.
 export const BOARD = { w: 1600, h: 900 };
 
 export const MAPS = [
   {
-    name: "Harbor",
+    name: "Skydock",
     rooms: [
-      { x: 90, y: 150, w: 400, h: 290, label: "Dock" },
-      { x: 90, y: 480, w: 280, h: 330, label: "Crane" },
-      { x: 530, y: 150, w: 520, h: 200, label: "Canteen" },
-      { x: 410, y: 480, w: 420, h: 330, label: "Cargo" },
+      { x: 90, y: 150, w: 400, h: 290, label: "A site" },
+      { x: 90, y: 480, w: 280, h: 330, label: "Garage" },
+      { x: 530, y: 150, w: 520, h: 200, label: "Heaven" },
+      { x: 410, y: 480, w: 420, h: 330, label: "Mid" },
       { x: 530, y: 390, w: 520, h: 50, label: "", hall: true },
-      { x: 1090, y: 150, w: 420, h: 340, label: "Radio" },
-      { x: 870, y: 530, w: 640, h: 280, label: "Dry store" },
+      { x: 1090, y: 150, w: 420, h: 340, label: "B site" },
+      { x: 870, y: 530, w: 640, h: 280, label: "Market" },
     ],
     doors: [
       { x: 485, y: 250, w: 50, h: 70 }, { x: 200, y: 435, w: 70, h: 50 },
@@ -25,16 +25,16 @@ export const MAPS = [
     ],
   },
   {
-    name: "Greenhouse",
+    name: "Canopy",
     rooms: [
-      { x: 90, y: 150, w: 560, h: 240, label: "Ferns" },
-      { x: 690, y: 150, w: 260, h: 420, label: "Pond" },
-      { x: 990, y: 150, w: 520, h: 240, label: "Orchids" },
-      { x: 90, y: 430, w: 260, h: 380, label: "Pumps" },
-      { x: 390, y: 430, w: 260, h: 380, label: "Seeds" },
-      { x: 690, y: 610, w: 480, h: 200, label: "Lobby" },
+      { x: 90, y: 150, w: 560, h: 240, label: "A site" },
+      { x: 690, y: 150, w: 260, h: 420, label: "Mid" },
+      { x: 990, y: 150, w: 520, h: 240, label: "B site" },
+      { x: 90, y: 430, w: 260, h: 380, label: "Long" },
+      { x: 390, y: 430, w: 260, h: 380, label: "Short" },
+      { x: 690, y: 610, w: 480, h: 200, label: "Spawn" },
       { x: 990, y: 430, w: 180, h: 140, label: "", hall: true },
-      { x: 1210, y: 430, w: 300, h: 380, label: "Tools" },
+      { x: 1210, y: 430, w: 300, h: 380, label: "Yard" },
     ],
     doors: [
       { x: 645, y: 230, w: 50, h: 80 }, { x: 945, y: 230, w: 50, h: 80 },
@@ -49,14 +49,14 @@ export const MAPS = [
     ],
   },
   {
-    name: "Museum",
+    name: "Vault",
     rooms: [
-      { x: 90, y: 150, w: 300, h: 660, label: "Fossils" },
-      { x: 430, y: 150, w: 360, h: 300, label: "Maps" },
-      { x: 830, y: 150, w: 360, h: 300, label: "Clocks" },
-      { x: 430, y: 490, w: 760, h: 320, label: "Main hall" },
-      { x: 1230, y: 150, w: 280, h: 380, label: "Armor" },
-      { x: 1230, y: 570, w: 280, h: 240, label: "Shop" },
+      { x: 90, y: 150, w: 300, h: 660, label: "Long" },
+      { x: 430, y: 150, w: 360, h: 300, label: "A site" },
+      { x: 830, y: 150, w: 360, h: 300, label: "B site" },
+      { x: 430, y: 490, w: 760, h: 320, label: "Mid" },
+      { x: 1230, y: 150, w: 280, h: 380, label: "Heaven" },
+      { x: 1230, y: 570, w: 280, h: 240, label: "Link" },
     ],
     doors: [
       { x: 385, y: 270, w: 50, h: 70 }, { x: 385, y: 610, w: 50, h: 80 },

@@ -30,6 +30,8 @@ await board.goto(`${url}board.html`);
 await page.bringToFront();
 
 await page.click("#start");
+await board.waitForFunction(() => document.querySelector("#live").textContent.startsWith("Now playing: round 1 of 8"));
+console.log("ok  the scoreboard shows the game in progress");
 for (let round = 0; round < 8; round++) {
   await page.waitForFunction((r) => lastSeen.phase === "mark" && lastSeen.index === r, round, { timeout: 10000 });
   const spots = await page.evaluate(() => lastSeen.targets.filter((t) => t.kind === "hostile").map((t) => {
@@ -41,7 +43,11 @@ for (let round = 0; round < 8; round++) {
 await page.waitForFunction(() => lastSeen.phase === "end");
 assert.equal(await page.textContent("#stat-found"), "30/30");
 assert.equal(await page.textContent("#stat-span"), "6");
-console.log("ok  a full game, every target found");
+assert.equal(await page.evaluate(() => lastSeen.streak), 8);
+await page.waitForFunction(() => document.querySelector("#final").textContent === String(lastSeen.score));
+assert.match(await page.textContent("#rank"), /^(Eagle eye|Cloud nine)$/);
+assert.match(await board.textContent("#live"), /^Just finished: \d+ points, (Eagle eye|Cloud nine)$/);
+console.log("ok  a full game, every target found, with a streak and a rank");
 
 assert.ok(await page.isDisabled("#save"));
 await page.keyboard.type("Әсемгүл");
@@ -65,6 +71,11 @@ await page.click("#start");
 await page.waitForFunction(() => lastSeen.phase === "title", null, { timeout: 30000 });
 console.log("ok  the game resets when the player walks away");
 
+await board.evaluate(() => import("/src/store.js").then(({ Store }) => Store.add("Top", 1234)));
+await page.waitForFunction(() => document.querySelector("#top li")?.textContent === "Top1234");
+assert.ok(await page.isVisible("#top"));
+console.log("ok  the title shows today's best scores");
+
 const clean = await page.evaluate(() => {
   let count = 0;
   for (let i = 0; i < 200; i++) {
@@ -83,17 +94,23 @@ const clean = await page.evaluate(() => {
 assert.equal(clean, 200);
 console.log("ok  200 games in a row start clean");
 
+await page.click("#start");
+await page.waitForFunction(() => lastSeen.phase === "show", null, { timeout: 5000 });
+await page.evaluate(() => lastSeen.toTitle());
+console.log("ok  the screen keeps drawing after a long stall");
+
 const windows = [page];
 while (windows.length < 4) {
   const extra = await context.newPage();
   await extra.goto(url);
   windows.push(extra);
 }
+const before = await page.evaluate(() => import("/src/store.js").then(({ Store }) => Store.all().length));
 await Promise.all(windows.map((window, index) => window.evaluate((name) => import("/src/store.js").then(({ Store }) => {
   for (let score = 0; score < 25; score++) Store.add(name, score);
 }), `W${index}`)));
 for (const window of windows) {
-  await window.waitForFunction(() => import("/src/store.js").then(({ Store }) => Store.all().length === 100));
+  await window.waitForFunction((total) => import("/src/store.js").then(({ Store }) => Store.all().length === total), before + 100);
 }
 for (const extra of windows.slice(1)) await extra.close();
 console.log("ok  four windows save at once and keep every score");

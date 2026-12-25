@@ -1,16 +1,23 @@
 // Runs the loop: title, rounds, result, name entry, and back to the title for the next player.
-import { ROUNDS, cleanName, placeTargets, positionAt, scoreRound, skillReport } from "./logic.js";
+import { ROUNDS, beats, cleanName, placeTargets, positionAt, rankFor, scoreRound, skillReport, streakBonus } from "./logic.js";
 import { MAPS } from "./maps.js";
 import { Renderer } from "./render.js";
 import { Sound } from "./audio.js";
 import { Store } from "./store.js";
+import { Live } from "./live.js";
 
-const INTRO = 700;
-const FIRST_INTRO = 1600;
-const REVEAL = 1500;
-const FADE = 140;
+const INTRO = 900;
+const FIRST_INTRO = 1700;
+const REVEAL = 1900;
+// How long the clouds take to roll in or out.
+const ROLL = 340;
+const DRIFT = 0.012;
 const END_IDLE = 25000;
+const COUNT_UP = 900;
+// The title screen shows the idea in a loop: watch, clouds, clear.
+const DEMO = { watch: 2400, covered: 5200, loop: 6400 };
 const $ = (id) => document.getElementById(id);
+const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
 class Game {
   constructor() {
@@ -39,34 +46,45 @@ class Game {
       addEventListener(type, () => { this.lastTouch = performance.now(); });
     }
     addEventListener("contextmenu", (event) => event.preventDefault());
-    Store.onChange(() => this.showBest());
-    requestAnimationFrame((now) => this.frame(now));
+    Store.onChange(() => this.showTop());
+    requestAnimationFrame(() => this.frame());
   }
 
   show(screen) {
     for (const id of ["title", "hud", "end"]) $(id).hidden = id !== screen;
+    $("banner").hidden = true;
   }
 
   toTitle() {
     this.phase = "title";
-    this.demoAt = 0;
+    this.demoFrom = performance.now();
+    this.demoLap = -1;
     this.show("title");
-    this.showBest();
+    this.showTop();
+    Live.send({ phase: "idle" });
   }
 
-  showBest() {
-    const best = Store.today()[0];
-    $("best").textContent = best ? `Today's best: ${best.name}, ${best.score}` : "No scores yet today. Set the first one.";
+  /** The title shows today's five best scores, so the next player has something to beat. */
+  showTop() {
+    const top = Store.today().slice(0, 5);
+    $("best").hidden = top.length > 0;
+    $("top").hidden = top.length === 0;
+    $("top").replaceChildren(...top.map((entry) => {
+      const row = document.createElement("li");
+      const name = document.createElement("span");
+      const score = document.createElement("strong");
+      name.textContent = entry.name;
+      score.textContent = entry.score;
+      row.append(name, score);
+      return row;
+    }));
   }
 
   start() {
     Sound.unlock();
-    this.score = 0;
-    this.found = 0;
-    this.total = 0;
-    this.idleRounds = 0;
-    this.played = [];
+    Object.assign(this, { score: 0, found: 0, total: 0, idleRounds: 0, streak: 0, played: [] });
     this.firstMap = Math.floor(Math.random() * MAPS.length);
+    $("streak").hidden = true;
     this.show("hud");
     this.beginRound(0);
   }
@@ -80,7 +98,22 @@ class Game {
     this.outcome = null;
     $("round").textContent = `Round ${index + 1} of ${ROUNDS.length}`;
     $("score").textContent = this.score;
+    $("banner-round").textContent = `Round ${index + 1}`;
+    $("banner-note").textContent = this.noteFor(this.round);
+    this.tellScoreboard();
     this.enter("intro");
+  }
+
+  /** One line about this round for the banner. */
+  noteFor(round) {
+    const count = plural(round.hostiles, "diamond");
+    const news = [round.moving && "they move", round.blackout && "thick cloud"].filter(Boolean);
+    if (news.length) return `${count}, ${news.join(", ")}`;
+    return round.allies ? `${count}, ignore the blue circles` : count;
+  }
+
+  tellScoreboard() {
+    Live.send({ phase: "playing", round: this.index + 1, rounds: ROUNDS.length, score: this.score });
   }
 
   enter(phase) {
@@ -88,48 +121,63 @@ class Game {
     this.since = performance.now();
     const count = this.round.hostiles;
     const say = {
-      intro: `Watch for ${count} orange diamonds`,
+      intro: `Watch for ${plural(count, "orange diamond")}`,
       show: this.round.moving ? "They are moving" : this.round.allies ? "Ignore the blue circles" : "Remember where",
-      mark: this.round.moving ? `Click where you last saw all ${count}` : `Click where all ${count} were`,
+      mark: `Click where you last saw all ${count}`,
     };
     if (say[phase]) $("say").textContent = say[phase];
-    if (phase === "show") Sound.play("lights");
-    if (phase === "mark") Sound.play("dark");
+    $("banner").hidden = phase !== "intro";
+    $("timer").className = phase;
+    if (phase === "show") Sound.play("spot");
+    if (phase === "mark") Sound.play("clouds");
   }
 
   press(event) {
     if (this.phase !== "mark" || event.button > 0) return;
-    this.marks.push(this.view.toBoard(event));
+    this.marks.push({ ...this.view.toBoard(event), at: performance.now() });
     Sound.play("mark");
     if (this.marks.length === this.round.hostiles) this.reveal();
   }
 
   reveal() {
-    const timeLeft = this.round.mark - (performance.now() - this.since);
-    const outcome = scoreRound(this.marks, this.targets, timeLeft);
+    const waited = performance.now() - this.since;
+    const outcome = scoreRound(this.marks, this.targets, this.round.mark - waited);
+    const flawless = outcome.clean && !outcome.results.some((result) => result.verdict === "ally");
+    const bonus = flawless ? streakBonus(this.streak, outcome.points) : 0;
+    this.streak = flawless ? this.streak + 1 : 0;
     this.outcome = outcome;
     this.played.push({ round: this.round, outcome });
-    this.score += outcome.points;
+    this.score += outcome.points + bonus;
     this.found += outcome.found;
     this.total += outcome.total;
     this.idleRounds = this.marks.length ? 0 : this.idleRounds + 1;
+    this.drift = waited * DRIFT * this.view.ratio;
     $("score").textContent = this.score;
+    $("streak").hidden = this.streak < 2;
+    $("streak").textContent = `Streak ${this.streak}`;
     $("timer").style.transform = "scaleX(0)";
-    const speed = outcome.speed ? `, speed bonus ${outcome.speed}` : "";
-    $("say").textContent = `${outcome.found} of ${outcome.total} found: +${outcome.points}${speed ? speed + " included" : ""}`;
-    const perfect = outcome.results.some((r) => r.verdict === "perfect");
-    Sound.play(outcome.clean ? (perfect ? "perfect" : "hit") : "miss");
+    const extras = [outcome.speed && `speed ${outcome.speed}`, bonus && `streak ${bonus}`].filter(Boolean).join(", ");
+    $("say").textContent = `${outcome.found} of ${outcome.total} found: +${outcome.points + bonus}${extras ? ` (${extras})` : ""}`;
+    const perfect = outcome.results.some((result) => result.verdict === "perfect");
+    this.verdictSound = !outcome.clean ? "miss" : bonus ? "streak" : perfect ? "perfect" : "hit";
+    this.tellScoreboard();
     this.enter("reveal");
+    Sound.play("clouds");
   }
 
   finish() {
     this.phase = "end";
-    this.lastTouch = performance.now();
-    this.saved = false;
-    const place = Store.today().filter((entry) => entry.score >= this.score).length + 1;
-    $("final").textContent = this.score;
+    this.lastTouch = this.countFrom = performance.now();
+    this.saved = this.counted = false;
+    const today = Store.today();
+    const place = today.filter((entry) => entry.score >= this.score).length + 1;
+    const ahead = beats(this.score, today.map((entry) => entry.score));
     const report = skillReport(this.played);
-    $("found").textContent = `Place ${place} today`;
+    const rank = rankFor(this.score);
+    const standing = ahead === null ? `Place ${place} today.` : `Place ${place} today, ahead of ${ahead}% of players.`;
+    const climb = rank.next ? `${rank.next.missing} more points for ${rank.next.name}.` : "That is the top rank.";
+    $("rank").textContent = rank.name;
+    $("found").textContent = `${standing} ${climb}`;
     $("stat-found").textContent = `${this.found}/${this.total}`;
     $("stat-span").textContent = report.span;
     $("stat-accuracy").textContent = `${report.accuracy}%`;
@@ -141,6 +189,7 @@ class Game {
     this.show("end");
     if (this.score > 0) $("name").focus();
     Sound.play("end");
+    Live.send({ phase: "finished", score: this.score, rank: rank.name });
   }
 
   save() {
@@ -154,33 +203,44 @@ class Game {
     $("saved").textContent = `Saved as ${entry.name}, place ${place} today.`;
   }
 
-  frame(now) {
-    this.step(now);
-    requestAnimationFrame((next) => this.frame(next));
+  frame() {
+    // One bad frame must not freeze a booth screen, so the next frame is always asked for.
+    // The clock is read here because a frame's own timestamp can be older than a click.
+    try {
+      this.step(performance.now());
+    } finally {
+      requestAnimationFrame(() => this.frame());
+    }
   }
 
   step(now) {
     if (this.phase === "title") return this.drawDemo(now);
+    const { round, view } = this;
+    view.begin(this.map);
     if (this.phase === "end") {
+      this.countUp(now);
       if (now - this.lastTouch > END_IDLE) this.toTitle();
-      return this.draw(1);
+      return;
     }
     const passed = now - this.since;
     if (this.phase === "intro") {
-      this.draw(1);
       if (passed >= (this.index === 0 ? FIRST_INTRO : INTRO)) this.enter("show");
     } else if (this.phase === "show") {
-      const progress = Math.min(1, passed / this.round.show);
-      this.draw(1, this.targets.map((target) => positionAt(target, progress)));
-      if (passed >= this.round.show) this.enter("mark");
+      const progress = Math.min(1, passed / round.show);
+      const size = 0.6 + 0.4 * Math.min(1, passed / 160);
+      for (const target of this.targets) view.target(positionAt(target, progress), 1, size);
+      view.pulse(passed);
+      $("timer").style.transform = `scaleX(${1 - progress})`;
+      if (passed >= round.show) this.enter("mark");
     } else if (this.phase === "mark") {
-      const fade = Math.min(1, passed / FADE);
-      this.draw(1 - fade, [], this.round.blackout ? 1 - fade : 1);
-      this.marks.forEach((mark, i) => this.view.mark(mark, i + 1));
-      $("timer").style.transform = `scaleX(${Math.max(0, 1 - passed / this.round.mark)})`;
-      if (passed >= this.round.mark) this.reveal();
+      const fade = 1 - passed / 120;
+      if (fade > 0) for (const target of this.targets) view.target(target, fade);
+      view.cloudCover(Math.min(1, passed / ROLL), round.blackout, passed * DRIFT * view.ratio);
+      this.marks.forEach((mark, i) => view.mark(mark, i + 1, now - mark.at));
+      $("timer").style.transform = `scaleX(${Math.max(0, 1 - passed / round.mark)})`;
+      if (passed >= round.mark) this.reveal();
     } else if (this.phase === "reveal") {
-      this.drawReveal(Math.min(1, passed / FADE));
+      this.drawReveal(passed);
       if (passed >= REVEAL) this.next();
     }
   }
@@ -192,32 +252,51 @@ class Game {
     else this.finish();
   }
 
-  draw(light, targets = [], walls = 1) {
-    this.view.begin(this.map, light, walls);
-    targets.forEach((target) => this.view.target(target));
-  }
-
-  drawReveal(light) {
-    this.draw(light);
-    const paired = new Set(this.outcome.results.map((r) => r.target));
+  /** The clouds roll away and show how close each mark was. */
+  drawReveal(passed) {
+    const { view, outcome } = this;
+    const paired = new Set(outcome.results.map((result) => result.target));
     for (const target of this.targets) {
-      this.view.target(target, light);
-      if (target.kind === "hostile" && !paired.has(target)) this.view.missed(target);
+      view.target(target);
+      if (target.kind === "hostile" && !paired.has(target)) view.missed(target);
     }
-    this.outcome.results.forEach((result) => this.view.result(result));
+    outcome.results.forEach((result) => view.result(result));
+    const open = passed / ROLL;
+    view.cloudCover(1 + Math.min(1, open), this.round.blackout, this.drift);
+    if (open < 1) {
+      this.marks.forEach((mark, i) => view.mark(mark, i + 1));
+      return;
+    }
+    for (const result of outcome.results) {
+      if (result.target) view.burst(result.target, passed - ROLL, result.verdict === "perfect");
+    }
+    if (this.verdictSound) Sound.play(this.verdictSound);
+    this.verdictSound = null;
   }
 
-  /** Behind the title, show the idea: lights on, lights off. */
+  countUp(now) {
+    if (this.counted) return;
+    const t = Math.min(1, (now - this.countFrom) / COUNT_UP);
+    $("final").textContent = Math.round(this.score * (1 - (1 - t) ** 3));
+    this.counted = t === 1;
+  }
+
+  /** Behind the title, show the idea: targets, then clouds, then where they were. */
   drawDemo(now) {
-    if (now >= this.demoAt) {
-      this.demoAt = now + 5200;
+    const lap = Math.floor((now - this.demoFrom) / DEMO.loop);
+    const passed = (now - this.demoFrom) % DEMO.loop;
+    if (lap !== this.demoLap) {
+      this.demoLap = lap;
       this.map = MAPS[Math.floor(Math.random() * MAPS.length)];
       this.targets = placeTargets({ rooms: this.map.spawnRooms }, ROUNDS[4]);
     }
-    const passed = 5200 - (this.demoAt - now);
-    const light = passed < 2600 ? 1 : 1 - Math.min(1, (passed - 2600) / 500);
-    this.view.begin(this.map, light);
-    if (passed < 2600) this.targets.forEach((target) => this.view.target(target));
+    const { view } = this;
+    view.begin(this.map);
+    const progress = Math.min(1, passed / 1000);
+    for (const target of this.targets) view.target(positionAt(target, progress));
+    view.pulse(passed);
+    if (passed > DEMO.covered) view.cloudCover(1 + Math.min(1, (passed - DEMO.covered) / ROLL), false);
+    else if (passed > DEMO.watch) view.cloudCover(Math.min(1, (passed - DEMO.watch) / ROLL), false);
   }
 }
 
