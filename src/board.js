@@ -59,7 +59,8 @@ function localDate(date) {
 $("download").addEventListener("click", () => {
   const entries = mode === "today" ? Store.today() : Store.all();
   if (!entries.length) return;
-  const url = URL.createObjectURL(new Blob([toCsv(entries)], { type: "text/csv;charset=utf-8" }));
+  // Excel reads a CSV as UTF-8 only when it starts with this mark. Without it, names that are not Latin break.
+  const url = URL.createObjectURL(new Blob(["\uFEFF", toCsv(entries)], { type: "text/csv;charset=utf-8" }));
   const link = document.createElement("a");
   link.href = url;
   link.download = `last-seen-${localDate(new Date())}.csv`;
