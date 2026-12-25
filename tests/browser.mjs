@@ -32,6 +32,15 @@ await page.bringToFront();
 await page.click("#start");
 await board.waitForFunction(() => document.querySelector("#live").textContent.startsWith("Now playing: round 1 of 8"));
 console.log("ok  the scoreboard shows the game in progress");
+await page.waitForFunction(() => lastSeen.phase === "mark" && lastSeen.index === 0);
+await board.reload();
+await board.waitForFunction(() => document.querySelector("#live").textContent.startsWith("Now playing: round 1 of 8"), null, { timeout: 1500 });
+const secondBoard = await context.newPage();
+await secondBoard.goto(`${url}board.html`);
+await secondBoard.waitForFunction(() => document.querySelector("#live").textContent.startsWith("Now playing: round 1 of 8"), null, { timeout: 1500 });
+assert.equal(await secondBoard.textContent("#live"), await board.textContent("#live"));
+await secondBoard.close();
+console.log("ok  reloaded and additional scoreboards get the current game state");
 for (let round = 0; round < 8; round++) {
   await page.waitForFunction((r) => lastSeen.phase === "mark" && lastSeen.index === r, round, { timeout: 10000 });
   const spots = await page.evaluate(() => lastSeen.targets.filter((t) => t.kind === "hostile").map((t) => {
@@ -50,6 +59,17 @@ assert.match(await board.textContent("#live"), /^Just finished: \d+ points, (Eag
 console.log("ok  a full game, every target found, with a streak and a rank");
 
 assert.ok(await page.isDisabled("#save"));
+const nameInput = page.locator("#name");
+await nameInput.fill("👨‍👩‍👧‍👦🇰🇿🌟☀️🐈🎈");
+assert.equal(await page.inputValue("#name"), "👨‍👩‍👧‍👦🇰🇿🌟☀️🐈");
+await nameInput.evaluate((input) => {
+  input.value = "👨‍👩‍👧‍👦🇰🇿🌟☀️🐈🎈";
+  input.dispatchEvent(new InputEvent("input", { bubbles: true, isComposing: true }));
+});
+assert.equal(await page.inputValue("#name"), "👨‍👩‍👧‍👦🇰🇿🌟☀️🐈🎈");
+await nameInput.dispatchEvent("compositionend");
+assert.equal(await page.inputValue("#name"), "👨‍👩‍👧‍👦🇰🇿🌟☀️🐈");
+await nameInput.fill("");
 await page.keyboard.type("Әсемгүл");
 assert.equal(await page.inputValue("#name"), "Әсемг");
 await page.keyboard.press("Enter");

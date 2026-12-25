@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ROUNDS, HIT_RADIUS, boothStats, cleanName, placeTargets, positionAt, rank, scoreRound, sessionLength, skillReport, beats, rankFor, streakBonus, toCsv } from "../src/logic.js";
+import { ROUNDS, HIT_RADIUS, boothStats, cleanName, limitName, placeTargets, positionAt, rank, scoreRound, sessionLength, skillReport, beats, rankFor, streakBonus, toCsv } from "../src/logic.js";
 import { MAPS } from "../src/maps.js";
 
 const hostile = (x, y) => ({ kind: "hostile", x, y });
@@ -49,8 +49,17 @@ test("speed counts only when all are found", () => {
 test("names and ranking", () => {
   assert.equal(cleanName("  Олжас Т "), "Олжас");
   assert.equal(cleanName("Әсем"), "Әсем");
+  assert.equal(cleanName("مرحبا"), "مرحبا");
   assert.equal(cleanName("\n \t"), "");
   assert.deepEqual(rank([{ score: 5, at: 2 }, { score: 9, at: 3 }, { score: 5, at: 1 }]).map((e) => e.at), [3, 1, 2]);
+});
+
+test("names count visible graphemes and keep only the emoji joiner among format characters", () => {
+  assert.equal(cleanName("👨‍👩‍👧‍👦🇰🇿🌟☀️🐈🎈"), "👨‍👩‍👧‍👦🇰🇿🌟☀️🐈");
+  assert.equal(limitName("👨‍👩‍👧‍👦🇰🇿🌟☀️🐈🎈"), "👨‍👩‍👧‍👦🇰🇿🌟☀️🐈");
+  assert.equal(limitName("A\u202eBCDEF"), "ABCDE");
+  assert.equal(cleanName("A\u202eB"), "AB");
+  assert.equal(cleanName("👩‍🚀🚀🚀🚀🚀🚀"), "👩‍🚀🚀🚀🚀🚀");
 });
 
 test("booth stats count games, average scores, and the busiest hour", () => {

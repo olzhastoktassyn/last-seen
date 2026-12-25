@@ -20,6 +20,8 @@ const MIN_GAP = 115;
 const WALK = { min: 110, max: 210 };
 export const NAME_LIMIT = 5;
 const EDGE = 42;
+const NAME_SEGMENTER = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+const safeNameText = (name) => String(name ?? "").normalize("NFC").replace(/\p{C}/gu, (character) => character === "\u200d" ? character : "");
 
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -121,10 +123,15 @@ export function scoreRound(marks, targets, timeLeft) {
   return { results, clean, speed, found: pairs.length, total: hostiles.length, points: Math.max(0, points) };
 }
 
-/** Tidy a player's name: any alphabet, at most five characters. */
+/** Limit text to five grapheme clusters. */
+export function limitName(name) {
+  return Array.from(NAME_SEGMENTER.segment(safeNameText(name)), ({ segment }) => segment).slice(0, NAME_LIMIT).join("");
+}
+
+/** Tidy a player's name: any alphabet, at most five visible characters. */
 export function cleanName(name) {
-  const text = String(name ?? "").normalize("NFC").replace(/\p{C}/gu, "").replace(/\s+/g, " ").trim();
-  return Array.from(text).slice(0, NAME_LIMIT).join("").trim();
+  const text = safeNameText(name).replace(/\s+/g, " ").trim();
+  return limitName(text).trim();
 }
 
 /** Highest score first; the earlier entry wins a tie. */

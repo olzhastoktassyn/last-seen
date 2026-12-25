@@ -1,5 +1,5 @@
 // Runs the loop: title, rounds, result, name entry, and back to the title for the next player.
-import { ROUNDS, beats, cleanName, placeTargets, positionAt, rankFor, scoreRound, skillReport, streakBonus } from "./logic.js";
+import { ROUNDS, beats, cleanName, limitName, placeTargets, positionAt, rankFor, scoreRound, skillReport, streakBonus } from "./logic.js";
 import { MAPS } from "./maps.js";
 import { Renderer } from "./render.js";
 import { Sound } from "./audio.js";
@@ -30,7 +30,13 @@ class Game {
       event.preventDefault();
       this.save();
     });
-    $("name").addEventListener("input", () => { $("save").disabled = !cleanName($("name").value); });
+    const nameInput = $("name");
+    const updateName = (composing = false) => {
+      if (!composing) nameInput.value = limitName(nameInput.value);
+      $("save").disabled = !cleanName(nameInput.value);
+    };
+    nameInput.addEventListener("input", (event) => updateName(event.isComposing));
+    nameInput.addEventListener("compositionend", () => updateName());
     $("sound").addEventListener("click", () => {
       const muted = Sound.toggle();
       $("sound").textContent = muted ? "Sound off" : "Sound on";
