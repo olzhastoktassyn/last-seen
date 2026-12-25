@@ -43,7 +43,10 @@ export const Store = {
   },
 
   remove(entry) {
-    this.write(this.all().filter((e) => !(e.at === entry.at && e.score === entry.score)));
+    const entries = this.all();
+    const index = entries.findIndex((e) => e.at === entry.at && e.score === entry.score);
+    if (index !== -1) entries.splice(index, 1);
+    this.write(entries);
   },
 
   clear() {
