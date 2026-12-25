@@ -132,6 +132,20 @@ export function rank(entries) {
   return [...entries].sort((a, b) => b.score - a.score || a.at - b.at);
 }
 
+/** Export scores as spreadsheet-safe CSV, ranked from highest score to lowest. */
+export function toCsv(entries) {
+  const datePart = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  const timePart = (date) => `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}:${String(date.getSeconds()).padStart(2, "0")}`;
+  const quote = (value) => `"${value.replaceAll('"', '""')}"`;
+  const rows = rank(entries).map((entry, index) => {
+    const name = String(entry.name ?? "");
+    const safeName = /^\s*[=+\-@]/u.test(name) ? `'${name}` : name;
+    const date = new Date(entry.at);
+    return [index + 1, quote(safeName), entry.score, datePart(date), timePart(date)].join(",");
+  });
+  return ["place,name,score,date,time", ...rows].join("\n");
+}
+
 /** Summarize the games saved during one day. */
 export function boothStats(entries) {
   const hours = Array(24).fill(0);

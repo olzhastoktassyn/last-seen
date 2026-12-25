@@ -1,7 +1,7 @@
 // The scoreboard window for a second monitor.
 import { Store } from "./store.js";
 import { Live } from "./live.js";
-import { boothStats } from "./logic.js";
+import { boothStats, toCsv } from "./logic.js";
 
 const $ = (id) => document.getElementById(id);
 let mode = "today";
@@ -9,7 +9,8 @@ let armed = 0;
 
 function draw() {
   const today = Store.today();
-  const entries = (mode === "today" ? today : Store.all()).slice(0, 10);
+  const selected = mode === "today" ? today : Store.all();
+  const entries = selected.slice(0, 10);
   const rows = entries.map((entry) => {
     const row = document.createElement("li");
     // A score saved a moment ago flashes, so the crowd sees it land.
@@ -32,6 +33,7 @@ function draw() {
   });
   $("scores").replaceChildren(...rows);
   $("empty").hidden = rows.length > 0;
+  $("download").hidden = selected.length === 0;
   const stats = boothStats(today);
   $("stats").hidden = today.length === 0;
   if (today.length) {
@@ -47,6 +49,22 @@ function draw() {
 $("switch").addEventListener("click", () => {
   mode = mode === "today" ? "all" : "today";
   draw();
+});
+
+function localDate(date) {
+  const part = (value) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${part(date.getMonth() + 1)}-${part(date.getDate())}`;
+}
+
+$("download").addEventListener("click", () => {
+  const entries = mode === "today" ? Store.today() : Store.all();
+  if (!entries.length) return;
+  const url = URL.createObjectURL(new Blob([toCsv(entries)], { type: "text/csv;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `last-seen-${localDate(new Date())}.csv`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
 
 $("clear").addEventListener("click", () => {

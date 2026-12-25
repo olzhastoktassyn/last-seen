@@ -76,6 +76,49 @@ await page.waitForFunction(() => document.querySelector("#top li")?.textContent 
 assert.ok(await page.isVisible("#top"));
 console.log("ok  the title shows today's best scores");
 
+const filenameDate = await board.evaluate(() => {
+  const date = new Date();
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+});
+await board.evaluate(() => import("/src/store.js").then(({ Store }) => {
+  Store.clear();
+  const today = new Date();
+  today.setHours(12, 0, 0, 0);
+  for (let i = 0; i < 12; i++) Store.add(`E${String(i).padStart(4, "0")}`, 1000 - i, today.getTime() + i * 1000);
+  const yesterday = new Date(today);
+  yesterday.setDate(yesterday.getDate() - 1);
+  Store.add("Yesterday", 99999, yesterday.getTime());
+}));
+await board.reload();
+await board.waitForFunction(() => document.querySelectorAll("#scores li").length === 10);
+assert.ok(await board.isVisible("#download"));
+const downloadBox = await board.locator("#download").boundingBox();
+assert.ok(downloadBox.width >= 44 && downloadBox.height >= 44);
+const todayDownloadEvent = board.waitForEvent("download");
+await board.click("#download");
+const todayDownload = await todayDownloadEvent;
+assert.equal(todayDownload.suggestedFilename(), `last-seen-${filenameDate}.csv`);
+const todayCsv = await readFile(await todayDownload.path(), "utf8");
+const todayLines = todayCsv.split("\n");
+assert.equal(todayLines.length, 13);
+assert.equal(todayLines[0], "place,name,score,date,time");
+assert.match(todayLines[1], /^1,"E0000",1000,/);
+assert.match(todayLines.at(-1), /^12,"E0011",989,/);
+assert.ok(!todayCsv.includes("Yesterday"));
+
+await board.click("#switch");
+assert.equal(await board.textContent("#heading"), "Best of all time");
+const allTimeDownloadEvent = board.waitForEvent("download");
+await board.click("#download");
+const allTimeDownload = await allTimeDownloadEvent;
+const allTimeCsv = await readFile(await allTimeDownload.path(), "utf8");
+assert.equal(allTimeCsv.split("\n").length, 14);
+assert.match(allTimeCsv.split("\n")[1], /^1,"Yeste",99999,/);
+await board.evaluate(() => import("/src/store.js").then(({ Store }) => Store.clear()));
+await board.reload();
+assert.ok(await board.locator("#download").isHidden());
+console.log("ok  downloads the selected scores in CSV, including off-screen entries");
+
 const clean = await page.evaluate(() => {
   let count = 0;
   for (let i = 0; i < 200; i++) {

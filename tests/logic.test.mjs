@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ROUNDS, HIT_RADIUS, boothStats, cleanName, placeTargets, positionAt, rank, scoreRound, sessionLength, skillReport, beats, rankFor, streakBonus } from "../src/logic.js";
+import { ROUNDS, HIT_RADIUS, boothStats, cleanName, placeTargets, positionAt, rank, scoreRound, sessionLength, skillReport, beats, rankFor, streakBonus, toCsv } from "../src/logic.js";
 import { MAPS } from "../src/maps.js";
 
 const hostile = (x, y) => ({ kind: "hostile", x, y });
@@ -110,4 +110,39 @@ test("ranks climb with the score and name the next step", () => {
 test("a score is compared with the others saved today", () => {
   assert.equal(beats(500, []), null);
   assert.equal(beats(500, [100, 200, 500, 900]), 50);
+});
+
+test("CSV exports every entry in rank order with local date and time", () => {
+  const entries = [
+    { name: "Second", score: 500, at: new Date(2026, 11, 26, 9, 7, 5).getTime() },
+    { name: "First", score: 900, at: new Date(2026, 11, 25, 23, 8, 4).getTime() },
+    { name: "Tie, winner", score: 500, at: new Date(2026, 11, 26, 9, 7, 4).getTime() },
+  ];
+  assert.equal(toCsv(entries), [
+    "place,name,score,date,time",
+    '1,"First",900,2026-12-25,23:08:04',
+    '2,"Tie, winner",500,2026-12-26,09:07:04',
+    '3,"Second",500,2026-12-26,09:07:05',
+  ].join("\n"));
+  assert.equal(entries[0].name, "Second");
+});
+
+test("CSV quotes names and protects spreadsheet formulas", () => {
+  const names = ["comma,name", 'a "quote"', "line\nbreak", "=1+1", "+1", "-1", "@SUM(A1)", "  =1+1"];
+  const entries = names.map((name, index) => ({ name, score: 100 - index, at: new Date(2026, 11, 26).getTime() }));
+  assert.equal(toCsv(entries), [
+    "place,name,score,date,time",
+    '1,"comma,name",100,2026-12-26,00:00:00',
+    '2,"a ""quote""",99,2026-12-26,00:00:00',
+    '3,"line\nbreak",98,2026-12-26,00:00:00',
+    '4,"\'=1+1",97,2026-12-26,00:00:00',
+    '5,"\'+1",96,2026-12-26,00:00:00',
+    '6,"\'-1",95,2026-12-26,00:00:00',
+    '7,"\'@SUM(A1)",94,2026-12-26,00:00:00',
+    '8,"\'  =1+1",93,2026-12-26,00:00:00',
+  ].join("\n"));
+});
+
+test("CSV for no scores contains its column headings", () => {
+  assert.equal(toCsv([]), "place,name,score,date,time");
 });
