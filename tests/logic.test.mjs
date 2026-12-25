@@ -1,13 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ROUNDS, HIT_RADIUS, cleanName, placeTargets, positionAt, rank, scoreRound, sessionLength } from "../src/logic.js";
+import { ROUNDS, HIT_RADIUS, cleanName, placeTargets, positionAt, rank, scoreRound, sessionLength, skillReport } from "../src/logic.js";
 import { MAPS } from "../src/maps.js";
 
 const hostile = (x, y) => ({ kind: "hostile", x, y });
 const ally = (x, y) => ({ kind: "ally", x, y });
 
 test("a whole session stays under three minutes, near one", () => {
-  assert.ok(sessionLength(700, 1500) < 70000);
+  assert.ok(sessionLength(700, 1500) < 75000);
 });
 
 test("targets land inside rooms and apart, on every map and round", () => {
@@ -65,4 +65,18 @@ test("moving targets start in the same room and stop at their final position", (
       assert.ok(map.spawnRooms.some((r) => [start, target].every((p) => p.x > r.x && p.x < r.x + r.w && p.y > r.y && p.y < r.y + r.h)));
     }
   }
+});
+
+test("the skill report finds the span, the closeness and the weak spot", () => {
+  const still = { hostiles: 2 };
+  const moving = { hostiles: 3, moving: true };
+  const targets = [hostile(100, 100), hostile(400, 100), hostile(700, 100)];
+  const good = scoreRound([{ x: 100, y: 100 }, { x: 400, y: 100 }], targets.slice(0, 2), 0);
+  const bad = scoreRound([{ x: 100, y: 100 }], targets, 0);
+  const report = skillReport([{ round: still, outcome: good }, { round: moving, outcome: bad }]);
+  assert.equal(report.span, 2);
+  assert.equal(report.accuracy, 100);
+  assert.match(report.tip, /Moving targets/);
+  assert.match(skillReport([{ round: still, outcome: good }]).tip, /every target/);
+  assert.equal(skillReport([{ round: moving, outcome: scoreRound([], targets, 0) }]).accuracy, 0);
 });

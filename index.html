@@ -29,6 +29,12 @@
     <h2>Your score</h2>
     <output id="final">0</output>
     <p id="found"></p>
+    <dl id="report">
+      <div><dt>Found</dt><dd id="stat-found"></dd></div>
+      <div><dt>Most held at once</dt><dd id="stat-span"></dd></div>
+      <div><dt>Closeness</dt><dd id="stat-accuracy"></dd></div>
+    </dl>
+    <p id="tip"></p>
     <form id="entry" autocomplete="off">
       <label for="name">Your name, up to 5 letters</label>
       <div class="row">
@@ -44,6 +50,7 @@
   </section>
 
   <footer>
+    <button id="fullscreen" type="button">Full screen</button>
     <button id="sound" type="button" aria-pressed="true">Sound on</button>
     <a href="board.html" target="_blank" rel="noopener">Open scoreboard</a>
   </footer>

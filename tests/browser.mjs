@@ -1,0 +1,89 @@
+// Plays the real game in Chrome: a full game, saving, the second window, resets and offline start.
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { extname, join, normalize } from "node:path";
+import { chromium } from "playwright-core";
+
+const ROOT = new URL("..", import.meta.url).pathname;
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml" };
+const server = createServer(async (request, response) => {
+  const path = normalize(new URL(request.url, "http://localhost").pathname);
+  try {
+    const file = join(ROOT, path === "/" ? "index.html" : path);
+    response.writeHead(200, { "content-type": TYPES[extname(file)] ?? "text/plain" }).end(await readFile(file));
+  } catch {
+    response.writeHead(404).end();
+  }
+});
+await new Promise((done) => server.listen(0, done));
+const url = `http://localhost:${server.address().port}/`;
+
+const browser = await chromium.launch({ channel: "chrome" });
+const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+const errors = [];
+const page = await context.newPage();
+page.on("pageerror", (error) => errors.push(String(error)));
+await page.goto(url);
+const board = await context.newPage();
+await board.goto(`${url}board.html`);
+await page.bringToFront();
+
+await page.click("#start");
+for (let round = 0; round < 8; round++) {
+  await page.waitForFunction((r) => lastSeen.phase === "mark" && lastSeen.index === r, round, { timeout: 10000 });
+  const spots = await page.evaluate(() => lastSeen.targets.filter((t) => t.kind === "hostile").map((t) => {
+    const { scale, left, top, ratio } = lastSeen.view;
+    return [(t.x * scale + left) / ratio, (t.y * scale + top) / ratio];
+  }));
+  for (const [x, y] of spots) await page.mouse.click(x, y);
+}
+await page.waitForFunction(() => lastSeen.phase === "end");
+assert.equal(await page.textContent("#stat-found"), "30/30");
+assert.equal(await page.textContent("#stat-span"), "6");
+console.log("ok  a full game, every target found");
+
+assert.ok(await page.isDisabled("#save"));
+await page.keyboard.type("Әсемгүл");
+assert.equal(await page.inputValue("#name"), "Әсемг");
+await page.keyboard.press("Enter");
+await board.waitForFunction(() => document.querySelector("#scores li")?.textContent.includes("Әсемг"));
+console.log("ok  a five-letter name reaches the second window");
+
+await board.hover("#scores li");
+await board.click("#scores button");
+assert.ok(await board.isVisible("#empty"));
+console.log("ok  staff can remove an entry");
+
+await page.click("#done");
+assert.ok(await page.isVisible("#start"));
+await page.click("#start");
+await page.waitForFunction(() => lastSeen.phase === "title", null, { timeout: 30000 });
+console.log("ok  the game resets when the player walks away");
+
+const clean = await page.evaluate(() => {
+  let count = 0;
+  for (let i = 0; i < 200; i++) {
+    lastSeen.start();
+    for (let round = 0; round < 8; round++) {
+      lastSeen.enter("mark");
+      lastSeen.marks = lastSeen.targets.filter((t) => t.kind === "hostile").map(({ x, y }) => ({ x, y }));
+      lastSeen.reveal();
+      lastSeen.next();
+    }
+    if (lastSeen.phase === "end" && lastSeen.found === 30 && lastSeen.played.length === 8) count += 1;
+    lastSeen.toTitle();
+  }
+  return count;
+});
+assert.equal(clean, 200);
+console.log("ok  200 games in a row start clean");
+
+await context.setOffline(true);
+await page.reload();
+assert.ok(await page.isVisible("#start"));
+console.log("ok  opens without a network");
+
+assert.deepEqual(errors, []);
+await browser.close();
+server.close();

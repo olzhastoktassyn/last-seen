@@ -131,3 +131,36 @@ export function cleanName(name) {
 export function rank(entries) {
   return [...entries].sort((a, b) => b.score - a.score || a.at - b.at);
 }
+
+/**
+ * Turn a finished game into feedback about the skill.
+ *
+ * span is the most targets the player held in one round without a miss.
+ * accuracy is the average closeness of the hits, from 0 to 100.
+ */
+export function skillReport(played) {
+  const hits = played.flatMap(({ outcome }) => outcome.results.filter((r) => r.target));
+  const closeness = hits.map((r) => 1 - distance(r, r.target) / HIT_RADIUS);
+  const span = Math.max(0, ...played.filter(({ outcome }) => outcome.clean).map(({ round }) => round.hostiles));
+  const accuracy = hits.length ? Math.round((closeness.reduce((a, b) => a + b, 0) / hits.length) * 100) : 0;
+  return { span, accuracy, tip: tipFor(played) };
+}
+
+function foundRate(played, test) {
+  const rounds = played.filter(({ round }) => test(round));
+  const total = rounds.reduce((sum, { outcome }) => sum + outcome.total, 0);
+  return total ? rounds.reduce((sum, { outcome }) => sum + outcome.found, 0) / total : 1;
+}
+
+function tipFor(played) {
+  const kinds = [
+    { rate: foundRate(played, (r) => !r.moving && !r.blackout), tip: "Look at the whole map first, then count the diamonds." },
+    { rate: foundRate(played, (r) => r.moving), tip: "Moving targets cost you the most. Watch where they stop, not where they start." },
+    { rate: foundRate(played, (r) => r.blackout), tip: "The dark map cost you the most. Remember targets by their distance from each other." },
+  ];
+  const allies = played.some(({ outcome }) => outcome.results.some((r) => r.verdict === "ally"));
+  const worst = kinds.reduce((a, b) => (b.rate < a.rate ? b : a));
+  if (worst.rate === 1) return "You found every target. Try to click faster for a bigger bonus.";
+  if (allies && worst.rate > 0.8) return "You marked an ally. Check the shape before you click.";
+  return worst.tip;
+}

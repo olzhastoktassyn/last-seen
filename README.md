@@ -8,7 +8,9 @@ Aim trainers test reaction and precision. Last Seen tests how well you hold posi
 
 Open the folder in WebStorm, open `index.html`, and click a browser icon in the top right corner of the editor. Any static web server works too, for example `python3 -m http.server`.
 
-Run the tests with `npm test`. There is nothing to install.
+The game itself needs nothing installed. `npm test` checks the rules. `npm install` and then `npm run test:browser` plays full games in Chrome.
+
+WebStorm picks up two shared run configurations from `.run`: **Play** and **Rules tests**.
 
 ## Rules
 
@@ -18,6 +20,7 @@ Run the tests with `npm test`. There is nothing to install.
 - From round 4, targets walk while they are visible. Only the last position counts.
 - From round 6, the floor plan goes dark too.
 - Finding every diamond in a round adds a speed bonus.
+- The result screen shows how many targets you held at once, how close your marks were, and one tip about your weakest kind of round.
 
 ## At a booth
 
@@ -36,6 +39,7 @@ Run the tests with `npm test`. There is nothing to install.
 | `src/game.js` | Game loop and screens |
 | `src/store.js` | Local scores, shared between windows |
 | `src/board.js` | Scoreboard window |
+| `tests/` | Rule tests and a browser test that plays the game |
 
 ## AI use
 

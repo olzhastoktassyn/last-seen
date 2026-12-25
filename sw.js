@@ -1,5 +1,5 @@
 // Keeps a copy of the game, so it still opens when the booth has no network.
-const CACHE = "last-seen-2";
+const CACHE = "last-seen-3";
 const FILES = ["./", "index.html", "board.html", "icon.svg", "src/style.css", "src/game.js", "src/board.js",
   "src/logic.js", "src/maps.js", "src/render.js", "src/audio.js", "src/store.js"];
 

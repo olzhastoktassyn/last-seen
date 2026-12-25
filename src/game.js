@@ -1,11 +1,12 @@
 // Runs the loop: title, rounds, result, name entry, and back to the title for the next player.
-import { ROUNDS, cleanName, placeTargets, positionAt, scoreRound } from "./logic.js";
+import { ROUNDS, cleanName, placeTargets, positionAt, scoreRound, skillReport } from "./logic.js";
 import { MAPS } from "./maps.js";
 import { Renderer } from "./render.js";
 import { Sound } from "./audio.js";
 import { Store } from "./store.js";
 
 const INTRO = 700;
+const FIRST_INTRO = 1600;
 const REVEAL = 1500;
 const FADE = 140;
 const END_IDLE = 25000;
@@ -27,6 +28,11 @@ class Game {
       const muted = Sound.toggle();
       $("sound").textContent = muted ? "Sound off" : "Sound on";
       $("sound").setAttribute("aria-pressed", String(!muted));
+    });
+    $("fullscreen").hidden = !document.fullscreenEnabled;
+    $("fullscreen").addEventListener("click", () => {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else document.documentElement.requestFullscreen().catch(() => {});
     });
     $("board").addEventListener("pointerdown", (event) => this.press(event));
     for (const type of ["pointerdown", "keydown", "input"]) {
@@ -59,6 +65,7 @@ class Game {
     this.found = 0;
     this.total = 0;
     this.idleRounds = 0;
+    this.played = [];
     this.firstMap = Math.floor(Math.random() * MAPS.length);
     this.show("hud");
     this.beginRound(0);
@@ -101,6 +108,7 @@ class Game {
     const timeLeft = this.round.mark - (performance.now() - this.since);
     const outcome = scoreRound(this.marks, this.targets, timeLeft);
     this.outcome = outcome;
+    this.played.push({ round: this.round, outcome });
     this.score += outcome.points;
     this.found += outcome.found;
     this.total += outcome.total;
@@ -120,7 +128,12 @@ class Game {
     this.saved = false;
     const place = Store.today().filter((entry) => entry.score >= this.score).length + 1;
     $("final").textContent = this.score;
-    $("found").textContent = `You found ${this.found} of ${this.total}. That is place ${place} today.`;
+    const report = skillReport(this.played);
+    $("found").textContent = `Place ${place} today`;
+    $("stat-found").textContent = `${this.found}/${this.total}`;
+    $("stat-span").textContent = report.span;
+    $("stat-accuracy").textContent = `${report.accuracy}%`;
+    $("tip").textContent = report.tip;
     $("entry").hidden = this.score === 0;
     $("saved").hidden = true;
     $("name").value = "";
@@ -155,7 +168,7 @@ class Game {
     const passed = now - this.since;
     if (this.phase === "intro") {
       this.draw(1);
-      if (passed >= INTRO) this.enter("show");
+      if (passed >= (this.index === 0 ? FIRST_INTRO : INTRO)) this.enter("show");
     } else if (this.phase === "show") {
       const progress = Math.min(1, passed / this.round.show);
       this.draw(1, this.targets.map((target) => positionAt(target, progress)));
