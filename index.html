@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A one-minute memory game for event booths.">
+  <title>Last Seen</title>
+  <link rel="icon" href="icon.svg">
+  <link rel="stylesheet" href="src/style.css">
+</head>
+<body>
+  <canvas id="board" aria-label="Game map"></canvas>
+
+  <section id="title" class="panel">
+    <h1>Last Seen</h1>
+    <p>Orange diamonds appear for a second. Then the lights go out. Click where you last saw them.</p>
+    <button id="start" class="main" type="button">Play</button>
+    <p id="best"></p>
+  </section>
+
+  <header id="hud" hidden>
+    <span id="round"></span>
+    <strong id="say" role="status"></strong>
+    <span>Score <b id="score">0</b></span>
+    <div class="track"><div id="timer"></div></div>
+  </header>
+
+  <section id="end" class="panel" hidden>
+    <h2>Your score</h2>
+    <output id="final">0</output>
+    <p id="found"></p>
+    <form id="entry" autocomplete="off">
+      <label for="name">Your name, up to 5 letters</label>
+      <div class="row">
+        <input id="name" type="text" maxlength="5" autocapitalize="words" spellcheck="false">
+        <button id="save" type="submit" disabled>Save score</button>
+      </div>
+    </form>
+    <p id="saved" role="status" hidden></p>
+    <div class="row">
+      <button id="again" class="main" type="button">Play again</button>
+      <button id="done" type="button">Next player</button>
+    </div>
+  </section>
+
+  <footer>
+    <button id="sound" type="button" aria-pressed="true">Sound on</button>
+    <a href="board.html" target="_blank" rel="noopener">Open scoreboard</a>
+  </footer>
+  <script type="module" src="src/game.js"></script>
+</body>
+</html>

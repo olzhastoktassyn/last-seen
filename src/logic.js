@@ -1,0 +1,133 @@
+// Pure game rules: rounds, target placement and scoring. No DOM here, so tests can run in Node.
+
+// moving: targets walk while visible, so only the last position counts.
+// blackout: the floor plan goes dark too.
+export const ROUNDS = [
+  { hostiles: 2, allies: 0, show: 900, mark: 4000 },
+  { hostiles: 3, allies: 1, show: 850, mark: 4500 },
+  { hostiles: 3, allies: 2, show: 750, mark: 4500 },
+  { hostiles: 3, allies: 1, show: 1100, mark: 4500, moving: true },
+  { hostiles: 4, allies: 2, show: 1000, mark: 5000, moving: true },
+  { hostiles: 4, allies: 3, show: 700, mark: 5000, blackout: true },
+  { hostiles: 5, allies: 3, show: 950, mark: 5500, moving: true, blackout: true },
+  { hostiles: 6, allies: 3, show: 900, mark: 6000, moving: true, blackout: true },
+];
+
+export const HIT_RADIUS = 80;
+export const PERFECT_RADIUS = 20;
+const POINTS = { hit: 100, perfect: 50, ally: -50, speedPerSecond: 20 };
+const MIN_GAP = 115;
+const WALK = { min: 110, max: 210 };
+export const NAME_LIMIT = 5;
+const EDGE = 42;
+
+const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+/** Longest possible session in ms, given the pauses between phases. */
+export function sessionLength(intro, reveal) {
+  return ROUNDS.reduce((sum, r) => sum + intro + r.show + r.mark + reveal, 0);
+}
+
+/** Place targets inside rooms, apart from each other. */
+export function placeTargets(map, round, random = Math.random) {
+  const kinds = [
+    ...Array(round.hostiles).fill("hostile"),
+    ...Array(round.allies).fill("ally"),
+  ];
+  const placed = [];
+  for (const kind of kinds) {
+    let best = null;
+    let bestGap = -1;
+    for (let i = 0; i < 80; i++) {
+      const room = map.rooms[Math.floor(random() * map.rooms.length)];
+      const spot = {
+        kind,
+        x: room.x + EDGE + random() * (room.w - 2 * EDGE),
+        y: room.y + EDGE + random() * (room.h - 2 * EDGE),
+      };
+      const gap = Math.min(Infinity, ...placed.map((p) => distance(p, spot)));
+      if (gap > bestGap) {
+        best = spot;
+        bestGap = gap;
+      }
+      if (gap >= MIN_GAP) break;
+    }
+    placed.push(best);
+  }
+  return round.moving ? placed.map((target) => withWalk(map, target, random)) : placed;
+}
+
+/** Give a target a starting point in the same room, so it walks to its final position. */
+function withWalk(map, target, random) {
+  const room = map.rooms.find((r) => target.x > r.x && target.x < r.x + r.w && target.y > r.y && target.y < r.y + r.h);
+  const fits = (p) => p.x > room.x + EDGE && p.x < room.x + room.w - EDGE && p.y > room.y + EDGE && p.y < room.y + room.h - EDGE;
+  for (let i = 0; i < 60; i++) {
+    const angle = random() * Math.PI * 2;
+    const length = WALK.min + random() * (WALK.max - WALK.min);
+    const from = { x: target.x + Math.cos(angle) * length, y: target.y + Math.sin(angle) * length };
+    if (fits(from)) return { ...target, from };
+  }
+  return target;
+}
+
+/** Where a target is on its walk. progress runs from 0 to 1. */
+export function positionAt(target, progress) {
+  if (!target.from) return target;
+  const mix = (a, b) => a + (b - a) * progress;
+  return { ...target, x: mix(target.from.x, target.x), y: mix(target.from.y, target.y) };
+}
+
+/** Pair marks with hostiles, closest pairs first, each used once. */
+function pairUp(marks, hostiles) {
+  const pairs = [];
+  marks.forEach((mark, m) => hostiles.forEach((target, t) => {
+    const d = distance(mark, target);
+    if (d <= HIT_RADIUS) pairs.push({ m, t, d });
+  }));
+  pairs.sort((a, b) => a.d - b.d);
+  const usedMarks = new Set();
+  const usedTargets = new Set();
+  return pairs.filter(({ m, t }) => {
+    if (usedMarks.has(m) || usedTargets.has(t)) return false;
+    usedMarks.add(m);
+    usedTargets.add(t);
+    return true;
+  });
+}
+
+/** Score one round. timeLeft is in ms and counts only when every hostile was found. */
+export function scoreRound(marks, targets, timeLeft) {
+  const hostiles = targets.filter((t) => t.kind === "hostile");
+  const allies = targets.filter((t) => t.kind === "ally");
+  const pairs = pairUp(marks, hostiles);
+  const results = marks.map((mark, m) => {
+    const pair = pairs.find((p) => p.m === m);
+    if (pair) {
+      const perfect = pair.d <= PERFECT_RADIUS;
+      const base = Math.round(POINTS.hit * (1 - (pair.d / HIT_RADIUS) * 0.6));
+      return {
+        ...mark,
+        target: hostiles[pair.t],
+        verdict: perfect ? "perfect" : "hit",
+        points: base + (perfect ? POINTS.perfect : 0),
+      };
+    }
+    const ally = allies.some((a) => distance(a, mark) <= HIT_RADIUS / 2);
+    return { ...mark, verdict: ally ? "ally" : "miss", points: ally ? POINTS.ally : 0 };
+  });
+  const clean = pairs.length === hostiles.length;
+  const speed = clean ? Math.round((Math.max(0, timeLeft) / 1000) * POINTS.speedPerSecond) : 0;
+  const points = results.reduce((sum, r) => sum + r.points, 0) + speed;
+  return { results, clean, speed, found: pairs.length, total: hostiles.length, points: Math.max(0, points) };
+}
+
+/** Tidy a player's name: any alphabet, at most five characters. */
+export function cleanName(name) {
+  const text = String(name ?? "").normalize("NFC").replace(/\p{C}/gu, "").replace(/\s+/g, " ").trim();
+  return Array.from(text).slice(0, NAME_LIMIT).join("").trim();
+}
+
+/** Highest score first; the earlier entry wins a tie. */
+export function rank(entries) {
+  return [...entries].sort((a, b) => b.score - a.score || a.at - b.at);
+}
